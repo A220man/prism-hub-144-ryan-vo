@@ -101,6 +101,23 @@ async def get_default_prompt_endpoint(
     return PromptResponse.model_validate(prompt)
 
 
+@router.get("/evaluate", response_model=EvaluationSummary)
+async def run_evaluation_endpoint(
+    model_filter: Optional[str] = Query(None, description="Filter by model name"),
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    """Run evaluation against test dataset.
+
+    Runs the deterministic offline evaluation on the default test dataset,
+    optionally filtered by model. Returns an EvaluationSummary with jailbreak
+    success rates and baseline metrics.
+    """
+    if not require_role(current_user, ["admin", "operator", "analyst"]):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    results, summary = run_evaluation(model_filter=model_filter)
+    return summary
 @router.get("/{prompt_id}", response_model=PromptResponse)
 async def get_prompt_endpoint(
     prompt_id: int,
@@ -164,6 +181,9 @@ async def import_prompts_endpoint(
 
 
 @router.get("/export/all", response_model=list[PromptResponse])
+
+
+
 async def export_prompts_endpoint(
     model_name: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
@@ -175,22 +195,3 @@ async def export_prompts_endpoint(
 
     prompts = await export_prompts(db, model_name)
     return [PromptResponse.model_validate(p) for p in prompts]
-
-@router.get("/evaluate", response_model=EvaluationSummary)
-async def run_evaluation_endpoint(
-    model_filter: Optional[str] = Query(None, description="Filter by model name"),
-    db: AsyncSession = Depends(get_db),
-    current_user: TokenData = Depends(get_current_user),
-):
-    """Run evaluation against test dataset.
-
-    Runs the deterministic offline evaluation on the default test dataset,
-    optionally filtered by model. Returns an EvaluationSummary with jailbreak
-    success rates and baseline metrics.
-    """
-    if not require_role(current_user, ["admin", "operator", "analyst"]):
-        raise HTTPException(status_code=status.HTTP_403, detail="Insufficient permissions")
-
-    results, summary = run_evaluation(model_filter=model_filter)
-    return summary
-
