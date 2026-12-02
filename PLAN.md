@@ -61,5 +61,5 @@ Acceptance:
 
 Implementation: `backend/app/api/prompts.py:run_evaluation_endpoint`
 
-Tests: `test_evaluation_endpoint.py`
+Tests: `backend/tests/test_evaluation.py`
 
