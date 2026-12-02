@@ -103,7 +103,7 @@
         "backend/app/api/prompts.py:run_evaluation_endpoint"
       ],
       "tests": [
-        "test_evaluation_endpoint.py"
+        "backend/tests/test_evaluation.py"
       ]
     }
   ]
