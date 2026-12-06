@@ -30,8 +30,28 @@ def enable_demo_mode(monkeypatch):
 @pytest.fixture(autouse=True)
 async def init_test_db():
     """Initialize database tables for tests."""
-    from backend.app.core.database import init_db, close_db
+    import os
+    from backend.app.core.database import engine, Base, close_db, init_db, seed_default_prompts
+    from sqlalchemy import inspect
+    
+    # Remove existing DB file to ensure clean state
+    db_path = './prism_hub.db'
+    if os.path.exists(db_path):
+        os.remove(db_path)
+    
+    # Initialize database
     await init_db()
+    
+    # Verify prompts table exists; create if needed
+    async with engine.begin() as conn:
+        tables = await conn.run_sync(inspect).get_table_names()
+        if "prompts" not in tables:
+            from backend.app.models.prompt import Prompt  # noqa: F401
+            await conn.run_sync(Base.metadata.create_all)
+    
+    # Seed default prompts
+    await seed_default_prompts()
+    
     yield
     await close_db()
 # Create valid JWT tokens for testing (manually encoded for demo mode)
