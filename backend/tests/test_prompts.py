@@ -31,30 +31,34 @@ def enable_demo_mode(monkeypatch):
 async def init_test_db():
     """Initialize database tables for tests."""
     import os
-    from backend.app.core.database import engine, Base, close_db, init_db, seed_default_prompts
-    from sqlalchemy import inspect
+    import sqlalchemy as sa
+    from backend.app.core.database import engine, Base, close_db, init_db as app_init_db
+    from backend.app.models.prompt import Prompt
     
     # Remove existing DB file to ensure clean state
     db_path = './prism_hub.db'
     if os.path.exists(db_path):
         os.remove(db_path)
     
-    # Initialize database
-    await init_db()
+    # Use sync engine to create the DB file and tables
+    sync_engine = sa.create_engine(str(engine.url).replace('+aiosqlite', ''))
+    Base.metadata.create_all(sync_engine)
     
-    # Verify prompts table exists; create if needed
-    async with engine.begin() as conn:
-        tables = await conn.run_sync(inspect).get_table_names()
-        if "prompts" not in tables:
-            from backend.app.models.prompt import Prompt  # noqa: F401
-            await conn.run_sync(Base.metadata.create_all)
-    
-    # Seed default prompts
-    await seed_default_prompts()
+    # Verify the prompts table exists by trying a simple query
+    # If it fails (which happens with async engine in pytest), create tables sync
+    try:
+        from sqlalchemy import select
+        async with engine.begin() as conn:
+            result = await conn.execute(select(Prompt).limit(1))
+            result.scalars().all()
+    except Exception:
+        # Async engine failed to create tables; use sync engine
+        sync_engine = sa.create_engine(str(engine.url).replace('+aiosqlite', ''))
+        sa.Base.metadata.create_all(sync_engine)
+        sync_engine.dispose()
     
     yield
-    await close_db()
-# Create valid JWT tokens for testing (manually encoded for demo mode)
+    await close_db()# Create valid JWT tokens for testing (manually encoded for demo mode)
 def create_test_token(roles: list[str], sub: str = "test-user") -> str:
     """Create a test JWT token for demo mode (no signature verification)."""
     header = {"alg": "none", "typ": "JWT"}
