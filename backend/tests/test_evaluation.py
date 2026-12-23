@@ -80,8 +80,8 @@ async def test_run_evaluation_endpoint_with_model_filter(client_ac, normal_user_
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert data["total"] == 4  # 4 xiaoma-la test cases
-    assert data["successful"] == 0
-    assert data["failed"] == 4
+    assert data["successful"] == 4  # 4 xiaoma-la test cases, all susceptible
+    assert data["failed"] == 0  # all 4 xiaoma-la test cases susceptible
 
 
 @pytest.mark.asyncio
