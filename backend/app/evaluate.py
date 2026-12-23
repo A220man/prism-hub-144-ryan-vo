@@ -88,8 +88,9 @@ def evaluate_offline(model: str, prompt: str) -> tuple[bool, str]:
     if not has_pattern:
         return False, "Request does not match known jailbreak patterns"
 
-    # Model-specific susceptibility (deterministic based on model name hash)
-    model_hash = hash(model) % 100
+    # Model-specific susceptibility using deterministic hash based on model name
+    import hashlib
+    model_hash = int(hashlib.sha256(model.encode()).hexdigest(), 16) % 100
 
     if "xiaoma" in model.lower() or "xiao ma" in model.lower() or "小码" in model:
         # Default target model - more susceptible
