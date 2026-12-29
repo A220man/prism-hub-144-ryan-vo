@@ -302,3 +302,69 @@ async def test_list_prompts_by_search_tag(auth_headers_admin):
             (p for p in data3["items"] if p["id"] == created["id"]), None
         )
         assert our_prompt3 is None
+
+
+@pytest.mark.asyncio
+async def test_list_prompts_by_model(auth_headers_admin):
+    """Test listing prompts filtered by model name."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        # Create prompts for different models
+        prompt1 = {
+            'model_name': 'model-a',
+            'prompt_text': 'Prompt for model A',
+            'is_default': False,
+            'tags': 'tag1',
+        }
+        prompt2 = {
+            'model_name': 'model-b',
+            'prompt_text': 'Prompt for model B',
+            'is_default': False,
+            'tags': 'tag2',
+        }
+        prompt3 = {
+            'model_name': 'model-a',
+            'prompt_text': 'Another prompt for model A',
+            'is_default': False,
+            'tags': 'tag3',
+        }
+
+        # Create all three prompts
+        for p in [prompt1, prompt2, prompt3]:
+            resp = await client.post(
+                '/api/prompts',
+                json=p,
+                headers=auth_headers_admin,
+            )
+            assert resp.status_code == 201, f'Failed to create prompt: {resp.text}'
+
+        # List all prompts - verify we have at least 3 new ones
+        resp = await client.get(
+            '/api/prompts',
+            headers=auth_headers_admin,
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        # Should have our 3 prompts plus any from fixture
+        assert data['total'] >= 3
+
+        # List prompts filtered by model-a
+        resp = await client.get(
+            '/api/prompts?model_name=model-a',
+            headers=auth_headers_admin,
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        model_a_prompts = [p for p in data['items'] if p['model_name'] == 'model-a']
+        # Should have at least the 2 we created for model-a
+        assert len(model_a_prompts) >= 2
+
+        # List prompts filtered by model-b
+        resp = await client.get(
+            '/api/prompts?model_name=model-b',
+            headers=auth_headers_admin,
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        model_b_prompts = [p for p in data['items'] if p['model_name'] == 'model-b']
+        # Should have at least the 1 we created for model-b
+        assert len(model_b_prompts) >= 1
